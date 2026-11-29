@@ -519,6 +519,38 @@ nav button.drop{outline:3px solid var(--gold);outline-offset:-3px;background:var
  .zc{padding:10px}.zc b{font-size:14px}.zt{width:36px;height:36px;font-size:16px}.zring{width:36px;height:36px}
  .zg{padding:16px 12px}
 }
+
+/* pacote diário, calendário e cartão para Stories */
+.zdaily{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:linear-gradient(135deg,#3A2519,#5C3D2B 60%,#7A5233);color:var(--cream);border-radius:18px;padding:14px 16px;box-shadow:0 14px 26px -18px #3A2519;border:1.5px solid #E0A43A}
+.zd-wm{position:absolute;right:-6px;bottom:-30px;font-size:130px;line-height:1;color:rgba(224,164,58,.13);pointer-events:none}
+.zd-main{position:relative;min-width:0;flex:1 1 190px}
+.zd-t{font:400 21px/1.1 'Young Serif',Georgia,serif;color:#E0A43A}
+.zd-s{font-size:13px;color:#D5C2A2;margin:3px 0 9px}
+.zd-dots{display:flex;gap:5px}
+.zd-d{width:13px;height:13px;border-radius:50%;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.24)}
+.zd-d.ok{background:#6E9B3E;border-color:#6E9B3E}.zd-d.fail{background:#C0533F;border-color:#C0533F}
+.zd-d.cur{background:#E0A43A;border-color:#E0A43A;box-shadow:0 0 0 3px rgba(224,164,58,.3)}
+.zd-cta{position:relative;display:grid;gap:2px;justify-items:center;flex:1 1 150px}
+.btn.gold{background:#E0A43A;color:#2A1B12;font-weight:700;padding:11px 16px;white-space:nowrap;width:100%}
+.btn.gold:hover:not(:disabled){background:#F0B94D}
+.zd-lnk{background:none;border:0;color:#D5C2A2;font-size:12px;cursor:pointer;padding:4px}
+.zcal-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.zcal-nav{display:flex;align-items:center;gap:10px}
+.zcal-k{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.zcal-k div{background:#FFFCF5;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.zcal-k b{display:block;font:400 22px 'Young Serif',serif}.zcal-k small{color:var(--mut);font-size:12px}
+.zcal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.zcal-w{text-align:center;font-size:12px;color:var(--mut);font-weight:600;text-transform:capitalize}
+.zcal-d{position:relative;aspect-ratio:1;border:1.5px solid var(--line);border-radius:10px;background:#FFFCF5;font:600 14px Figtree,sans-serif;color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0;min-width:0}
+.zcal-d s{position:absolute;top:1px;right:4px;font-size:10px;text-decoration:none;color:#E0A43A}
+.zcal-d.today{border-color:var(--brown);box-shadow:inset 0 0 0 1.5px var(--brown)}
+.zcal-d.sel{outline:3px solid #E0A43A;outline-offset:1px}
+.zcal-leg{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mut);margin-top:12px}
+.zcal-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+.zcal-det{margin-top:12px;background:#FBF6EA;border-radius:12px;padding:10px 14px;font-size:14px}
+.rp-sh{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.rp-story{width:min(100%,250px);height:auto;border-radius:16px;box-shadow:0 14px 30px -18px #3A2519;background:#3A2519}
+.rp-shb{display:grid;gap:10px;flex:1;min-width:200px}
 </style>
 </head>
 <body>
@@ -697,6 +729,7 @@ nav button.drop{outline:3px solid var(--gold);outline-offset:-3px;background:var
     <button class="pf-pill" data-v="stats" aria-pressed="false" onclick="zView('stats')">Estatísticas</button>
   </div>
   <div id="zv-train" class="stack">
+  <div id="zdaily"></div>
   <div id="zbar"></div>
   <div class="an">
     <div class="bg" style="grid-template-columns:minmax(0,1fr);grid-template-rows:auto">
@@ -1952,6 +1985,7 @@ async function cachePuzzle(p){
 const zErr=e=>e&&e.message==='rate'?'Limite do Lichess atingido. Aguarde um minuto.':'Sem conexão com o Lichess.';
 async function nextZ(){
   await Z.ready;if(Z.busy)return;
+  if(Z.mode==='pack'){packNext();return}
   Z.busy=true;Z.msg='';renderCats();
   try{
     const cur=PZ&&PZ.id;
@@ -2020,6 +2054,7 @@ async function recordResult(pz=PZ){
   if(p){p.tries=(p.tries||0)+1;p.at=now;if(ok)p.st='solved';else if(p.st!=='solved')p.st='failed';try{await dbPut('puzzles',p)}catch(e){}}
   const e={id:now+'-'+pz.id,pid:pz.id,t:now,ok,ms:Math.min(now-(pz.t0||now),36e5),r:pz.r||null,th:(pz.th||[]).filter(x=>!META.includes(x))};
   Z.log.push(e);try{await dbPut('plog',e)}catch(err){}
+  packNote(pz,ok);
   zStats();
 }
 function catStat(k){let n=0,s=0,f=0;Z.db.forEach(p=>{if(k==='mix'||(p.th||[]).includes(k)){n++;if(p.st==='solved')s++;else if(p.st==='failed')f++}});return {n,s,f}}
@@ -2048,12 +2083,12 @@ const ring=(pct,col,trk='#DCCBAE')=>{const c=2*Math.PI*17,d=pct==null?0:pct/100*
   return `<svg viewBox="0 0 44 44" class="zring" role="img" aria-label="Avanço rumo ao nível Mestre: ${pct||0}%"><circle cx="22" cy="22" r="17" fill="none" stroke="${trk}" stroke-width="5"/><circle cx="22" cy="22" r="17" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${d} ${c}" transform="rotate(-90 22 22)"/><text x="22" y="26" text-anchor="middle">${(pct||0)+'%'}</text></svg>`};
 const lvl=(s,rate)=>s>=40&&rate>=80?{n:'Mestre',c:'#C98E1A'}:s>=15?{n:'Avançado',c:'#7B5BA5'}:s>=5?{n:'Praticante',c:'#3F7CAC'}:s>=1?{n:'Iniciante',c:'#6E9B3E'}:{n:'Novo',c:'#9C8A70'};
 const prog=(s,rate)=>s>=40?(rate>=80?100:99):Math.round(s/40*100); // avanço rumo a Mestre: 40 resolvidos sem erro e 80% de acerto
-function renderBar(){
+function renderBar0(){
   const el=$('#zbar'),ad=$('#zadv');if(!el)return;
   const dis=Z.busy?' disabled':'',sel=(v,o)=>o.map(([k,l])=>`<option value="${k}"${v===k?' selected':''}>${l}</option>`).join('');
   const QK=['mateIn1','mateIn2','mateIn3','fork','pin','skewer','discoveredAttack','backRankMate','endgame','opening','middlegame'];
   const keys=['mix',...(Z.cat!=='mix'&&!QK.includes(Z.cat)?[Z.cat]:[]),...QK];
-  const chip=k=>{const on=Z.cat===k,c=k==='mix'?'#3A2519':catColor(k);return `<button class="zchip${on?' on':''}" style="--zc:${c}" aria-pressed="${on}" data-k="${k}" onclick="pickCat(this.dataset.k)"${dis}><b>${ICON[k]||'♟'}</b>${esc(k==='mix'?'Misto':THN[k]||k)}</button>`};
+  const chip=k=>{const on=Z.cat===k&&Z.mode!=='pack',c=k==='mix'?'#3A2519':catColor(k);return `<button class="zchip${on?' on':''}" style="--zc:${c}" aria-pressed="${on}" data-k="${k}" onclick="pickCat(this.dataset.k)"${dis}><b>${ICON[k]||'♟'}</b>${esc(k==='mix'?'Misto':THN[k]||k)}</button>`};
   el.innerHTML=`<div class="zchips" role="group" aria-label="Tipo de problema">${keys.map(chip).join('')}<button class="zchip more" style="--zc:#7A5233" onclick="zView('cats')"><b>▦</b>Todas</button></div><p class="mut" id="zmsg" role="status" aria-live="polite">${esc(Z.msg)}</p>`;
   const row=el.querySelector('.zchips'),on=row&&row.querySelector('.zchip.on');
   if(on)row.scrollLeft=on.offsetLeft-row.clientWidth/2+on.clientWidth/2;
@@ -2109,7 +2144,7 @@ function lineSvg(vals){
   let g='';for(let i=0;i<3;i++){const v=lo+(hi-lo)*i/2,y=Y(v);g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#DCCBAE"/><text x="${L-6}" y="${y+4}" text-anchor="end">${Math.round(v)}</text>`}
   return `<svg class="pf-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rating médio dos problemas resolvidos">${g}<path d="${vals.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ')}" fill="none" stroke="#7A5233" stroke-width="2" stroke-linejoin="round"/></svg>`;
 }
-function renderStats(){
+function renderStats0(){
   const el=$('#zv-stats');if(!el)return;
   const S=zData();
   if(!S.n){el.innerHTML=`<div class="card"><h2>Estatísticas de problemas</h2><p class="mut" style="margin:0">Resolva alguns problemas e aqui aparecem taxa de acerto, tempo, sequências, desempenho por categoria e histórico.</p></div>`;return}
@@ -2463,7 +2498,7 @@ const TRX=[
 function tr(s){
   const t=s.trim();if(!t)return s;
   let o=TR[t];
-  if(o===undefined)for(const [re,f] of TRX){const m=re.exec(t);if(m){o=typeof f==="function"?f(m):t.replace(re,f);break}}
+  if(o===undefined)for(const [re,f] of TRX){const m=re.exec(t);if(m){const r=typeof f==="function"?f(m):t.replace(re,f);if(r!==undefined&&r!==t){o=r;break}}}
   return o===undefined?s:s.replace(t,()=>o);
 }
 function trNode(n){
@@ -2588,6 +2623,7 @@ function openReport(){
   $('#rpt-body').innerHTML=repBuild();
   const r=$('#rpt');r.hidden=false;document.body.style.overflow='hidden';r.scrollTop=0;
   r.style.setProperty('--rbh',r.querySelector('.rpt-bar').offsetHeight+'px');
+  rpStoryInit();
 }
 function closeReport(){$('#rpt').hidden=true;document.body.style.overflow=''}
 function repGo(t){closeReport();show(t)}
@@ -2717,6 +2753,7 @@ function repBuild(){
   const qual=an.length?`<div class="rp-q"><div class="rp-qk"><b>${acc.toFixed(1)}%</b><small>precisão média</small></div><div class="rp-qk"><b>${bl2.toFixed(1)}</b><small>erros graves por partida</small></div><div class="rp-qk"><b>${ms2.toFixed(1)}</b><small>erros por partida</small></div><div class="rp-qk"><b>${an.length}</b><small>partidas analisadas</small></div></div>${pv.length?`<p class="rp-sub" style="margin-top:12px">Chance de vitória perdida por lance, por fase:</p>${['o','m','e'].map(f=>{const x=pv.find(y=>y[0]===f);return x?`<div class="rp-ph"><span>${PHN[f]}</span><div class="rp-track"><i style="width:${Math.min(100,x[1]*4)}%;background:${x[1]>=pv[0][1]?'#C0533F':'#C98E1A'}"></i></div><small>${x[1].toFixed(1)}%</small></div>`:''}).join('')}`:''}`
     :`<div class="rp-cta">Nenhuma destas partidas foi analisada ainda. <button class="btn sm no-print" data-go="perfil">Analisar partidas</button></div>`;
   const d1=fmtDate(gs[0].t),d2=fmtDate(gs[N-1].t);
+  RP_LAST={name:a.name,pl:PLN[a.pl],sp:SPN[sp],N,sc:pc(sc),gi,tier:IS_EN?tr(tier):tier,key,col:AR.c,an:AR.n,r1,dR,bw};
   return `<div class="rp">
   <div class="rp-tabs no-print" role="tablist" aria-label="Seções do relatório">${[['resumo','Resumo'],['desempenho','Desempenho'],['jogo','Seu jogo'],['ab','Aberturas'],['plano','Plano'],['all','Ver tudo']].map(([i,l],q)=>`<button type="button" role="tab" class="rp-tab${q===0?' on':''}" data-rt="${i}" aria-selected="${q===0}">${l}</button>`).join('')}</div>
   <div class="rp-pane" data-p="resumo"><div class="rp-cover" id="rp-resumo"><i class="wm p-w${key}"></i>
@@ -2729,7 +2766,7 @@ function repBuild(){
   <section class="rp-sec" id="rp-estilo"><h2 class="rp-h"><span class="rp-n">1</span>Seu estilo</h2>
     <div class="rp-arch" style="--ac:${AR.c}"><div class="rp-pc"><i class="p-w${key}"></i></div><div><small>ARQUÉTIPO</small><h3>${AR.n}</h3><p>${AR.t} Média de <b>${pc(avgMv)} lances</b> por partida.</p></div></div>
     <div class="rp-traits">${traits.map(([t,x,c])=>`<div class="rp-trait ${c}"><b>${t}</b><span>${x}</span></div>`).join('')}</div></section>
-  </div><div class="rp-pane" data-p="desempenho" hidden><section class="rp-sec" id="rp-forma"><h2 class="rp-h"><span class="rp-n">2</span>Forma recente</h2><p class="rp-sub">Da partida mais antiga (esquerda) à mais recente. ○ brancas · ● pretas · ⏱ derrota por tempo.</p>
+  <section class="rp-sec no-print" id="rp-share"><h2 class="rp-h"><span class="rp-n">★</span>Cartão para Stories</h2><p class="rp-sub">Formato vertical 1080 × 1920, pronto para o Instagram. Toque em compartilhar ou baixe a imagem.</p><div class="rp-sh"><canvas id="rp-story" class="rp-story" width="1080" height="1920" role="img" aria-label="Cartão para Stories"></canvas><div class="rp-shb"><button class="btn" onclick="rpStoryShare()">Compartilhar</button><button class="btn alt" onclick="rpStorySave()">Baixar PNG</button><p class="mut" style="margin:0">Mostra seu Índice Gambito, arquétipo e números-chave.</p></div></div></section></div><div class="rp-pane" data-p="desempenho" hidden><section class="rp-sec" id="rp-forma"><h2 class="rp-h"><span class="rp-n">2</span>Forma recente</h2><p class="rp-sub">Da partida mais antiga (esquerda) à mais recente. ○ brancas · ● pretas · ⏱ derrota por tempo.</p>
     <div class="rp-form">${form}</div>
     <div class="rp-k"><div><b>${N}</b>partidas</div><div><b>${pc(sc)}%</b>pontuação</div><div><b>${w.W}-${w.D}-${w.L}</b>V-E-D</div><div><b>${r1!=null?r1:'–'}</b>rating${dR!=null?` ${rpDelta(dR)}`:''}</div><div><b>${bw}</b>maior seq. de vitórias</div><div><b>${bl}</b>maior seq. de derrotas</div></div>
     ${bar(w)}${spark}</section>
@@ -2785,6 +2822,172 @@ function repPrint(){
     const go=()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(e){repOpenBlob(doc)}setTimeout(()=>f.remove(),60000)};
     (d.fonts&&d.fonts.ready?Promise.race([d.fonts.ready,new Promise(r=>setTimeout(r,1500))]):Promise.resolve()).then(()=>setTimeout(go,250));
   }catch(e){repOpenBlob(doc)}
+}
+
+/* =====================================================================
+   Pacote diário de problemas, calendário de desempenho e cartão para Stories
+   ===================================================================== */
+var RP_LAST=null;
+const dayKey=(t=Date.now())=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const DPOOL=['mateIn1','fork','pin','skewer','discoveredAttack','backRankMate','deflection','sacrifice','hangingPiece','mateIn2','endgame','middlegame','advantage','quietMove','attraction','trappedPiece'];
+function dailyAngles(d){
+  let k=[...d].reduce((a,c)=>(a*31+c.charCodeAt(0))>>>0,7);const out=[];
+  while(out.length<5){k=(Math.imul(k,1103515245)+12345)>>>0;const a=DPOOL[(k>>>8)%DPOOL.length];if(!out.includes(a))out.push(a)}
+  return out;
+}
+Z.pack=null;Z.dl=false;Z.dlMsg='';Z.dlErr='';Z.retried=new Set();Z.packRetry=false;
+{const t=new Date();Z.cal={y:t.getFullYear(),m:t.getMonth(),sel:dayKey()}}
+function packLoad(){try{const p=JSON.parse(localStorage.getItem('gb.pack'));Z.pack=p&&p.date===dayKey()&&Array.isArray(p.ids)?p:null}catch(e){Z.pack=null}}
+function packSave(){try{localStorage.setItem('gb.pack',JSON.stringify(Z.pack))}catch(e){}}
+const packHist=()=>{try{return JSON.parse(localStorage.getItem('gb.packhist'))||{}}catch(e){return {}}};
+function packHistSave(){
+  if(!Z.pack)return;const h=packHist(),v=Object.values(Z.pack.res);
+  h[Z.pack.date]={n:Z.pack.ids.length,done:v.length,ok:v.filter(x=>x==='ok').length};
+  try{localStorage.setItem('gb.packhist',JSON.stringify(h))}catch(e){}
+}
+packLoad();
+
+/* baixar o pacote: 5 buscas (uma por nível de dificuldade, cada uma de um tema), 10 problemas em ordem crescente */
+async function downloadDaily(){
+  if(Z.dl)return;Z.dl=true;Z.dlErr='';renderDaily();
+  try{
+    await Z.ready;
+    const d=dayKey(),angles=dailyAngles(d),diffs=['easiest','easier','normal','harder','hardest'];let cands=[],rate=false;
+    for(let i=0;i<5&&!rate;i++){
+      Z.dlMsg='Baixando… '+(i+1)+'/5';renderDaily();
+      try{
+        const r=await fetch('https://lichess.org/api/puzzle/batch/'+encodeURIComponent(angles[i])+'?nb=12&difficulty='+diffs[i]);
+        if(r.status===429){rate=true;break}
+        if(r.ok){const j=await r.json();(j.puzzles||[]).forEach(x=>{const p=fromLichess(x);if(p)cands.push(p)})}
+      }catch(e){}
+      await sleep(700);
+    }
+    const seen=new Set();cands=cands.filter(p=>{if(seen.has(p.id))return false;seen.add(p.id);const o=Z.db.get(p.id);return !(o&&o.st==='solved')});
+    if(cands.length<10)[...Z.db.values()].filter(p=>p.src==='lichess'&&p.st!=='solved'&&p.r&&!seen.has(p.id)).forEach(p=>{if(cands.length<30){cands.push(p);seen.add(p.id)}});
+    cands.sort((a,b)=>(a.r||0)-(b.r||0));
+    if(cands.length<5)throw new Error(rate?'rate':'net');
+    const n=Math.min(10,cands.length),pick=[];
+    for(let k=0;k<n;k++){const p=cands[Math.round(k*(cands.length-1)/Math.max(1,n-1))];if(!pick.some(q=>q.id===p.id))pick.push(p)}
+    for(const p of cands){if(pick.length>=n)break;if(!pick.some(q=>q.id===p.id))pick.push(p)}
+    pick.sort((a,b)=>(a.r||0)-(b.r||0));
+    for(const p of pick)await cachePuzzle(p);
+    Z.pack={date:d,ids:pick.map(p=>p.id),res:{}};Z.retried=new Set();Z.packRetry=false;packSave();packHistSave();
+  }catch(e){Z.dlErr=e&&e.message==='rate'?'O Lichess pediu uma pausa. Tente de novo em cerca de 1 minuto.':'Não consegui baixar o pacote agora. Verifique a conexão e tente de novo.'}
+  Z.dl=false;Z.dlMsg='';renderDaily();
+}
+function packStart(retry){Z.mode='pack';Z.packRetry=!!retry;zView('train');window.scrollTo(0,0);nextZ()}
+function packNote(pz,ok){
+  const P0=Z.pack;if(!P0||!pz||!P0.ids.includes(pz.id)||P0.res[pz.id])return;
+  P0.res[pz.id]=ok?'ok':'fail';packSave();packHistSave();renderDaily();
+}
+async function packNext(){
+  await Z.ready;const P0=Z.pack;
+  if(!P0){Z.mode='new';return nextZ()}
+  if(PZ&&P0.ids.includes(PZ.id)&&!P0.res[PZ.id])packNote(PZ,false);
+  let q=P0.ids.filter(id=>!P0.res[id]);
+  if(!q.length&&Z.packRetry)q=P0.ids.filter(id=>P0.res[id]==='fail'&&!Z.retried.has(id));
+  if(!q.length){Z.mode='new';Z.packRetry=false;renderDaily();renderBar();say('Pacote concluído! Veja o resultado no cartão acima.','ok');return}
+  const id=q[0],p=Z.db.get(id);
+  if(!p){P0.res[id]='fail';packSave();return packNext()}
+  if(Z.packRetry)Z.retried.add(id);
+  setPuzzle({...p,t:'Pacote do dia · '+(P0.ids.indexOf(id)+1)+'/'+P0.ids.length});renderDaily();
+}
+function calDays(){const m=new Map();Z.log.forEach(e=>{const k=dayKey(e.t),o=m.get(k)||{ok:0,bad:0};e.ok?o.ok++:o.bad++;m.set(k,o)});return m}
+function calStreak(){const m=calDays();let s=0,d=new Date();if(!m.has(dayKey(d.getTime())))d.setDate(d.getDate()-1);while(m.has(dayKey(d.getTime()))){s++;d.setDate(d.getDate()-1)}return s}
+function renderDaily(){
+  const el=$('#zdaily');if(!el)return;
+  const P0=Z.pack,st=calStreak();
+  let cta,sub='10 problemas · dificuldade crescente',nxt=null,done=0,ok=0,n=10;
+  if(P0){n=P0.ids.length;done=Object.keys(P0.res).length;ok=Object.values(P0.res).filter(x=>x==='ok').length;nxt=P0.ids.find(id=>!P0.res[id])}
+  if(Z.dl){sub=Z.dlMsg||'Baixando…';cta='<button class="btn gold" disabled>…</button>'}
+  else if(!P0)cta='<button class="btn gold" onclick="downloadDaily()">Baixar pacote do dia</button>';
+  else if(done<n)cta=`<button class="btn gold" onclick="packStart()">${done?'Continuar ('+done+'/'+n+')':'Começar'}</button>`;
+  else{sub='Concluído: '+ok+'/'+n+' acertos';cta=ok<n&&!Z.retried.size?'<button class="btn gold" onclick="packStart(1)">Rever erros</button>':'<button class="btn gold" onclick="zView(\'stats\')">Ver calendário</button>'}
+  const dots=(P0?P0.ids:Array(10).fill('')).map(id=>`<i class="zd-d ${P0&&P0.res[id]==='ok'?'ok':P0&&P0.res[id]==='fail'?'fail':id&&id===nxt?'cur':''}"></i>`).join('');
+  el.innerHTML=`<div class="zdaily"><span class="zd-wm" aria-hidden="true">♞</span><div class="zd-main"><div class="zd-t">Pacote do dia</div><div class="zd-s">${esc(sub)}${st?` · 🔥 ${st} ${st===1?'dia':'dias'}`:''}</div><div class="zd-dots" aria-label="${done} de ${n}">${dots}</div></div><div class="zd-cta">${cta}<button class="zd-lnk" onclick="zView('stats')">Calendário ›</button></div></div>${Z.dlErr?`<p class="say bad" style="margin:6px 0 0" role="status">${esc(Z.dlErr)}</p>`:''}`;
+}
+function renderBar(){renderBar0();renderDaily()}
+function calGo(d){const c=Z.cal;c.m+=d;if(c.m<0){c.m=11;c.y--}if(c.m>11){c.m=0;c.y++}renderStats()}
+function calPick(k){Z.cal.sel=k;renderStats()}
+function calToday(){const t=new Date();Z.cal={y:t.getFullYear(),m:t.getMonth(),sel:dayKey()};renderStats()}
+function calHtml(){
+  const c=Z.cal,y=c.y,m=c.m,nd=new Date(y,m+1,0).getDate(),off=(new Date(y,m,1).getDay()+6)%7,by=calDays(),hist=packHist(),today=dayKey();
+  const wd=[...Array(7)].map((_,i)=>new Date(2024,0,1+i).toLocaleDateString(LOC,{weekday:'short'}).replace('.','').slice(0,3));
+  let cells='',act=0;for(let i=0;i<off;i++)cells+='<i class="zcal-e"></i>';
+  for(let d=1;d<=nd;d++){
+    const k=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),a=by.get(k),h=hist[k];let st='';
+    if(a){act++;const t=a.ok+a.bad,r=a.ok/t,col=r>=.8?'#4F6B3A':r>=.6?'#6E9B3E':r>=.4?'#E3B21E':'#C0533F';st=`background:${col}${t>=6?'':t>=3?'D0':'99'};color:${r>=.4&&r<.6?'#2A1B12':'#fff'}`}
+    cells+=`<button type="button" class="zcal-d${k===today?' today':''}${k===c.sel?' sel':''}" style="${st}" data-d="${k}" onclick="calPick(this.dataset.d)" aria-label="${d}: ${a?a.ok+' acertos, '+a.bad+' erros':'sem problemas'}">${d}${h&&h.done>=h.n&&h.n?'<s>★</s>':''}</button>`;
+  }
+  let best=0,run=0,prev=null;[...by.keys()].sort().forEach(k=>{const t=new Date(k+'T00:00').getTime();run=prev!==null&&Math.round((t-prev)/864e5)===1?run+1:1;prev=t;best=Math.max(best,run)});
+  const sd=c.sel,sa=by.get(sd),sh=hist[sd],dl=new Date(sd+'T00:00').toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'});
+  const mt=new Date(y,m,1).toLocaleDateString(LOC,{month:'long',year:'numeric'}),title=mt.charAt(0).toUpperCase()+mt.slice(1);
+  const det=`<b>${esc(dl)}</b><br>${sa?`${sa.ok+sa.bad} problemas · ${sa.ok} acertos · ${sa.bad} erros (${Math.round(sa.ok/(sa.ok+sa.bad)*100)}%)`:'Nenhum problema neste dia.'}${sh&&sh.n?`<br>Pacote do dia: ${sh.ok}/${sh.n} acertos${sh.done<sh.n?' (em andamento)':''}`:''}`;
+  return `<div class="card" id="zcal"><div class="zcal-h"><h2>Calendário</h2><div class="zcal-nav"><button class="btn alt sm" onclick="calGo(-1)" aria-label="Mês anterior">‹</button><b>${esc(title)}</b><button class="btn alt sm" onclick="calGo(1)" aria-label="Próximo mês">›</button></div></div>
+    <div class="zcal-k"><div><b>${calStreak()}</b><small>dias seguidos</small></div><div><b>${best}</b><small>melhor sequência</small></div><div><b>${act}</b><small>dias ativos no mês</small></div></div>
+    <div class="zcal-g">${wd.map(x=>`<span class="zcal-w">${x}</span>`).join('')}${cells}</div>
+    <div class="zcal-leg"><span><i style="background:#C0533F"></i>&lt; 40%</span><span><i style="background:#E3B21E"></i>40–59%</span><span><i style="background:#6E9B3E"></i>60–79%</span><span><i style="background:#4F6B3A"></i>80%+</span><span>★ pacote completo</span><button class="btn alt sm" onclick="calToday()">Hoje</button></div>
+    <div class="zcal-det">${det}</div></div>`;
+}
+function renderStats(){renderStats0();const el=$('#zv-stats');if(el)el.insertAdjacentHTML('afterbegin',calHtml())}
+
+/* ---------- cartão para Stories (1080 × 1920) ---------- */
+const RP_TAG={Q:['Converto vantagem e fecho o jogo.','I convert advantages and close out games.'],N:['Partidas curtas, golpes certeiros.','Short games, sharp strikes.'],R:['Resisto até o último lance.','I hold on until the last move.'],B:['Plano e cálculo, lado a lado.','Plan and calculation, side by side.'],P:['Em ascensão: cada partida conta.','On the rise: every game counts.']};
+function rpRR(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function rpWrap(c,t,x,y,mw,lh){const ws=t.split(' ');let l='',yy=y;for(const w of ws){const s=l?l+' '+w:w;if(c.measureText(s).width>mw&&l){c.fillText(l,x,yy);l=w;yy+=lh}else l=s}c.fillText(l,x,yy);return yy}
+function rpStoryDraw(c,D,img){
+  const W=1080,H=1920,SER='"Young Serif", Georgia, serif',SAN='Figtree, system-ui, sans-serif',T=(p,e)=>IS_EN?e:p,ls=v=>{if('letterSpacing' in c)c.letterSpacing=v};
+  const fit=(txt,px,font,mw)=>{c.font='400 '+px+'px '+font;while(c.measureText(txt).width>mw&&px>36){px-=4;c.font='400 '+px+'px '+font}};
+  c.save();
+  let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#2A1B12');g.addColorStop(.5,'#3A2519');g.addColorStop(1,'#241710');c.fillStyle=g;c.fillRect(0,0,W,H);
+  c.fillStyle='rgba(255,255,255,.03)';for(let r=0;r<22;r++)for(let q=0;q<12;q++)if((r+q)%2===0)c.fillRect(q*90,r*90,90,90);
+  g=c.createRadialGradient(540,520,40,540,520,640);g.addColorStop(0,'rgba(224,164,58,.4)');g.addColorStop(1,'rgba(224,164,58,0)');c.fillStyle=g;c.fillRect(0,0,W,1150);
+  let s=0;for(const ch of D.name)s=(s*31+ch.charCodeAt(0))>>>0;
+  const rnd=()=>{s=(s+0x6D2B79F5)>>>0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},cols=['#E0A43A','#6E9B3E','#C0533F','#3F7CAC','#F3E9D6'];
+  for(let i=0;i<46;i++){const x=rnd()*W,y=rnd()*H,rot=rnd()*6.28;if(x>120&&x<960&&y>780&&y<1700)continue;c.save();c.translate(x,y);c.rotate(rot);c.globalAlpha=.6;c.fillStyle=cols[i%5];c.fillRect(-9,-16,18,32);c.restore()}
+  c.textAlign='center';c.fillStyle='#F3E9D6';c.font='400 58px '+SER;c.fillText('♞  GAMBITO',540,230);
+  c.fillStyle='#E0A43A';c.font='700 26px '+SAN;ls('8px');c.fillText(T('RELATÓRIO DO JOGADOR','PLAYER REPORT'),540,282);ls('0px');
+  c.save();c.shadowColor='rgba(0,0,0,.5)';c.shadowBlur=50;c.shadowOffsetY=24;
+  let hg=c.createLinearGradient(0,340,0,710);hg.addColorStop(0,D.col);hg.addColorStop(1,'#2A1B12');c.fillStyle=hg;rpRR(c,355,340,370,370,84);c.fill();c.restore();
+  c.lineWidth=8;c.strokeStyle='#E0A43A';rpRR(c,355,340,370,370,84);c.stroke();
+  if(img)c.drawImage(img,385,370,310,310);
+  fit(D.name,80,SER,900);c.fillStyle='#F3E9D6';c.fillText(D.name,540,818);
+  c.fillStyle='rgba(243,233,214,.72)';c.font='500 34px '+SAN;c.fillText(D.pl+' · '+D.sp+' · '+D.N+' '+T('partidas','games'),540,868);
+  c.fillStyle='#E0A43A';c.font='700 26px '+SAN;ls('8px');c.fillText(T('ARQUÉTIPO','ARCHETYPE'),540,950);ls('0px');
+  fit(D.an,76,SER,940);c.fillStyle='#F3E9D6';c.fillText(D.an,540,1030);
+  c.fillStyle='rgba(243,233,214,.85)';c.font='italic 500 38px '+SAN;rpWrap(c,T(RP_TAG[D.key][0],RP_TAG[D.key][1]),540,1096,860,50);
+  c.lineCap='round';c.lineWidth=34;c.strokeStyle='rgba(255,255,255,.12)';c.beginPath();c.arc(290,1350,130,0,Math.PI*2);c.stroke();
+  c.strokeStyle='#E0A43A';c.beginPath();c.arc(290,1350,130,-Math.PI/2,-Math.PI/2+D.gi/100*Math.PI*2);c.stroke();
+  c.fillStyle='#fff';c.font='400 110px '+SER;c.fillText(String(D.gi),290,1390);
+  c.textAlign='left';c.fillStyle='#E0A43A';c.font='700 28px '+SAN;ls('6px');c.fillText(T('ÍNDICE GAMBITO','GAMBITO INDEX'),480,1308);ls('0px');
+  c.fillStyle='#F3E9D6';fit(D.tier,84,SER,520);c.fillText(D.tier,480,1392);
+  c.fillStyle='rgba(243,233,214,.7)';c.font='500 34px '+SAN;c.fillText(D.gi+T(' de 100',' out of 100'),480,1440);
+  const tiles=[[D.sc+'%',T('PONTUAÇÃO','SCORE')],D.dR!=null?[(D.dR>0?'+':'')+D.dR,'RATING']:[String(D.N),T('PARTIDAS','GAMES')],[String(D.bw),T('MELHOR SEQ.','BEST STREAK')]];
+  tiles.forEach((t,i)=>{const x=60+i*330;c.fillStyle='rgba(255,255,255,.08)';rpRR(c,x,1520,300,150,30);c.fill();c.lineWidth=2;c.strokeStyle='rgba(255,255,255,.16)';c.stroke();
+    c.textAlign='center';c.fillStyle='#F3E9D6';fit(t[0],70,SER,250);c.fillText(t[0],x+150,1595);c.fillStyle='#E0A43A';c.font='700 22px '+SAN;ls('4px');c.fillText(t[1],x+150,1642);ls('0px')});
+  c.restore();
+}
+function rpPieceImg(key){
+  return new Promise(res=>{
+    const e=document.createElement('i');e.className='p-w'+key;e.style.cssText='position:absolute;left:-999px;top:0;width:10px;height:10px';document.body.appendChild(e);
+    const m=/url\(["']?([^"')]+)["']?\)/.exec(getComputedStyle(e).backgroundImage||'');e.remove();
+    if(!m)return res(null);const im=new Image(512,512);im.onload=()=>res(im);im.onerror=()=>res(null);im.src=m[1];
+  });
+}
+async function rpStoryInit(){
+  const cv=$('#rp-story');if(!cv||!RP_LAST)return;
+  try{await Promise.race([document.fonts.load('64px "Young Serif"'),sleep(1200)])}catch(e){}
+  const img=await rpPieceImg(RP_LAST.key);
+  try{rpStoryDraw(cv.getContext('2d'),RP_LAST,img)}catch(e){}
+}
+const rpStoryBlob=()=>new Promise(r=>{const cv=$('#rp-story');cv.toBlob(r,'image/png')});
+function rpStoryDownload(b){const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='gambito-story.png';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+async function rpStorySave(){const b=await rpStoryBlob();if(b)rpStoryDownload(b)}
+async function rpStoryShare(){
+  const b=await rpStoryBlob();if(!b)return;
+  const f=new File([b],'gambito-story.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Gambito'});return}catch(e){if(e&&e.name==='AbortError')return}}
+  rpStoryDownload(b);
 }
 
 /* =====================================================================
@@ -2967,7 +3170,7 @@ if(IS_EN){
 [/^Fase mais fraca: (.+)$/,"Weakest phase: $1"],
 [/^(\d+) de (\d+) derrotas foram por tempo\.$/,"$1 of $2 losses were on time."],
 [/^Você comete em média (.+) erros graves por partida\.$/,"You make $1 blunders per game on average."],
-[/^(\S{1,3}) (.{3,})$/u,m=>/[A-Za-zÀ-ú]/.test(m[1])?m[0]:m[1]+" "+tr(m[2])]
+[/^(\S{1,3}) (.{3,})$/u,m=>/[A-Za-z0-9À-ú]/.test(m[1])?m[0]:m[1]+" "+tr(m[2])]
   ].forEach(r=>TRX.push(r));
   Object.assign(TR,{"Quantas":"How many","Profundidade":"Depth","Parando…":"Stopping…","Interrompido.":"Stopped.","Carregando o Stockfish…":"Loading Stockfish…","Histórico completo":"Full history","Remover conta":"Remove account","Importar mais antigas":"Import older games"});
   const _cf=window.confirm.bind(window);window.confirm=m=>_cf(tr(String(m)));
@@ -2986,6 +3189,15 @@ if(IS_EN){
 [/^(O Lichess pediu uma pausa; |Sem conexão com o Lichess; |Não há problemas novos; )repetindo um já resolvido\. (.*)$/,m=>({"O Lichess pediu uma pausa; ":"Lichess asked for a pause; ","Sem conexão com o Lichess; ":"No connection to Lichess; ","Não há problemas novos; ":"There are no new puzzles; "})[m[1]]+"repeating one already solved. "+tr(m[2])],
 [/^(\d+) lances carregados\.$/,"$1 moves loaded."]
   ].forEach(r=>TRX.push(r));
+  Object.assign(TR,{"Pacote do dia":"Daily pack","10 problemas · dificuldade crescente":"10 puzzles · increasing difficulty","Baixar pacote do dia":"Download daily pack","Começar":"Start","Rever erros":"Retry mistakes","Ver calendário":"See calendar","Calendário ›":"Calendar ›","Calendário":"Calendar","Mês anterior":"Previous month","Próximo mês":"Next month","dias ativos no mês":"active days this month","★ pacote completo":"★ full pack","Hoje":"Today","Nenhum problema neste dia.":"No puzzles on this day.","Baixando…":"Downloading…","O Lichess pediu uma pausa. Tente de novo em cerca de 1 minuto.":"Lichess asked for a pause. Try again in about 1 minute.","Não consegui baixar o pacote agora. Verifique a conexão e tente de novo.":"Could not download the pack right now. Check your connection and try again.","Pacote concluído! Veja o resultado no cartão acima.":"Pack complete! See the result in the card above.","Cartão para Stories":"Story card","Formato vertical 1080 × 1920, pronto para o Instagram. Toque em compartilhar ou baixe a imagem.":"Vertical 1080 × 1920 format, ready for Instagram. Tap share or download the image.","Compartilhar":"Share","Baixar PNG":"Download PNG","Mostra seu Índice Gambito, arquétipo e números-chave.":"Shows your Gambito Index, archetype and key numbers."});
+  [
+[/^Baixando… (\d)\/5$/,"Downloading… $1/5"],[/^Continuar \((\d+)\/(\d+)\)$/,"Continue ($1/$2)"],[/^Concluído: (\d+)\/(\d+) acertos$/,"Completed: $1/$2 correct"],
+[/^(.*) · 🔥 (\d+) (dia|dias)$/,m=>tr(m[1])+" · 🔥 "+m[2]+(m[2]==="1"?" day":" days")],[/^Pacote do dia · (\d+)\/(\d+)$/,"Daily pack · $1/$2"],
+[/^(\d+) problemas · (\d+) acertos · (\d+) erros \((\d+)%\)$/,"$1 puzzles · $2 correct · $3 mistakes ($4%)"],
+[/^Pacote do dia: (\d+)\/(\d+) acertos( \(em andamento\))?$/,m=>"Daily pack: "+m[1]+"/"+m[2]+" correct"+(m[3]?" (in progress)":"")],
+[/^(\d+): (\d+) acertos, (\d+) erros$/,"$1: $2 correct, $3 mistakes"],[/^(\d+): sem problemas$/,"$1: no puzzles"],[/^(\d+) de (\d+)$/,"$1 of $2"]
+  ].forEach(r=>TRX.push(r));
+  TRX.push([/^nível (\d+)$/,"level $1"],[/^(.{4,90})\.$/,m=>{const x=tr(m[1]);return x!==m[1]?x+".":m[0]}]);
   trNode(document.body);
   try{renderF();renderCats();renderAll();setPuzzle(LOCAL[0])}catch(e){}
 }
